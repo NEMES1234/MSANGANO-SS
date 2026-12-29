@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Msangano Secondary School - Results System</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#d6ecfa;--card:#fff;--ink:#12324a;--line:#b7d6ea;--pri:#1b6ca8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#143048;--card:#1d4260;--ink:#e6f3fc;--line:#2f5f84;--pri:#5eb3ea}}
+:root[data-theme="dark"]{--bg:#143048;--card:#1d4260;--ink:#e6f3fc;--line:#2f5f84;--pri:#5eb3ea}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,Arial,sans-serif}
+header{text-align:center;padding:14px 10px 6px}
+.gold{font-family:'Cinzel Decorative',Georgia,serif;font-weight:900;font-size:clamp(22px,5.5vw,48px);margin:0;background:linear-gradient(180deg,#fff6b0 0%,#ffd700 35%,#b8860b 65%,#ffe680 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1px #8a6508;filter:drop-shadow(2px 3px 2px rgba(90,60,0,.5))}
+.sub{margin:2px 0 0;opacity:.8}
+nav{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px}
+button,select,input{font:inherit}
+button{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+button.alt{background:#c99a06}button.red{background:#b3261e}
+nav button.on{outline:3px solid #ffd700}
+main{max-width:1100px;margin:auto;padding:8px 12px 30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+input,select{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);margin:3px 0;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}th{background:var(--pri);color:#fff}
+.subs label{display:inline-block;margin:3px 10px 3px 0}
+#slider{height:230px;border-radius:12px;background:linear-gradient(135deg,#1b6ca8,#ffd700);background-size:cover;background-position:center;display:flex;align-items:end;justify-content:center;color:#fff;font-weight:700;text-shadow:0 1px 4px #000;padding:10px}
+.login{max-width:340px;margin:40px auto}
+.rep{page-break-after:always}
+@media print{header,nav,.np{display:none!important}}
+</style></head><body>
+<header><h1 class="gold">MSANGANO SECONDARY SCHOOL</h1><p class="sub">Results Management System</p></header>
+<div id="login" class="card login"><h3>Login</h3>
+<input id="lu" placeholder="User name" style="width:100%"><input id="lp" type="password" placeholder="Password" style="width:100%">
+<button onclick="doLogin()">Login</button> <span id="lerr" style="color:#b3261e"></span>
+<p class="sub">Teachers: use the account created by Admin.</p></div>
+<div id="app" hidden><nav id="nav"></nav><main id="view"></main></div>
+<script>
+const SUBJ={AMALI:["Horticulture Production","Animal Health and Production","Field Crop and Production","Mathematics","English Language","Business Study","Life Skills","Biology","Computer Application","Agriculture"],
+GENERAL:["Geography","Kiswahili","History","Mathematics","English Language","Business Study","Chemistry","Biology","Physics","Agriculture"]};
+const ADMIN={u:"nemesamon@gmail.com",p:"Nemeamon@2026"};
+let DB={students:[],marks:{},pass:"1234",teachers:[],slides:[]},ME=null,TAB="home",F="1",SF="AMALI";
+try{const x=localStorage.getItem("msangano");if(x)DB=Object.assign(DB,JSON.parse(x))}catch(e){}
+function save(){try{localStorage.setItem("msangano",JSON.stringify(DB))}catch(e){alert("Storage full - remove some slider pictures.")}}
+const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const allSubs=[...new Set([...SUBJ.AMALI,...SUBJ.GENERAL])];
+function doLogin(){const u=$("lu").value.trim(),p=$("lp").value;
+if(u===ADMIN.u&&p===ADMIN.p)ME={role:"admin",name:"Admin"};
+else if(u==="NEMES"&&p===DB.pass)ME={role:"user",name:"NEMES"};
+else{const t=DB.teachers.find(t=>t.user===u&&t.pass===p);if(t)ME={role:"teacher",name:t.name,subs:t.subs};}
+if(!ME){$("lerr").textContent="Wrong user name or password";return}
+$("login").hidden=true;$("app").hidden=false;go("home")}
+function logout(){ME=null;$("app").hidden=true;$("login").hidden=false;$("lp").value=""}
+function go(t){TAB=t;const items=[["home","Home"],["students","Students"],["results","Enter Results"],["div","Divisions"],["report","Reports"],["settings","Settings"]];
+if(ME.role==="admin")items.push(["admin","Admin Backend"]);
+if(ME.role==="teacher")items.splice(1,1);
+$("nav").innerHTML=items.map(i=>`<button class="${i[0]==t?"on":""}" onclick="go('${i[0]}')">${i[1]}</button>`).join("")+`<button class="red" onclick="logout()">Logout</button>`;
+$("view").innerHTML="";({home,students,results,div:divisions,report,settings,admin})[t]()}
+function formSel(fn){return `<div class="row"><label>Form<br><select id="fs" onchange="F=this.value;${fn}()">${[1,2,3,4].map(i=>`<option value="${i}" ${F==i?"selected":""}>Form ${i}</option>`).join("")}</select></label>
+<label>Stream<br><select id="ss" onchange="SF=this.value;${fn}()">${["AMALI","GENERAL"].map(s=>`<option ${SF==s?"selected":""}>${s}</option>`).join("")}</select></label></div>`}
+function home(){$("view").innerHTML=`<div class="card"><div id="slider"><span>Welcome to Msangano Secondary School</span></div></div>
+<div class="card"><b>Students:</b> ${DB.students.length} &nbsp; <b>Teachers:</b> ${DB.teachers.length}</div>`;
+if(DB.slides.length){let i=0;const s=$("slider");const show=()=>{s.style.backgroundImage=`url(${DB.slides[i%DB.slides.length]})`;i++};show();clearInterval(window.tm);window.tm=setInterval(()=>{if(TAB!="home")return clearInterval(window.tm);show()},3500)}}
+function list(){return DB.students.filter(s=>s.form==F&&s.stream==SF)}
+function students(){const L=list();$("view").innerHTML=`<div class="card"><h3>Students - Form ${F}</h3>${formSel("students")}</div>
+<div class="card"><h4>Register student</h4><div class="row">
+<input id="ex" placeholder="Examination number"><input id="nm" placeholder="Full name"><input id="ph" placeholder="Parent phone (e.g. 2557XXXXXXXX)"></div>
+<div class="subs" id="sb">${SUBJ[SF].map(s=>`<label><input type="checkbox" value="${s}" checked> ${s}</label>`).join("")}</div>
+<p class="sub">Minimum 8 subjects.</p><button onclick="addSt()">Register</button></div>
+<div class="card np"><button class="alt" onclick="dlSt()">Download Excel</button> <label>Upload Excel: <input type="file" accept=".xlsx,.xls,.csv" onchange="upSt(this)"></label>
+<p class="sub">Columns: ExamNo, Name, Form, Stream, ParentPhone, Subjects (separated by commas)</p></div>
+<div class="card sc"><table><tr><th>#</th><th>Exam No</th><th>Name</th><th>Parent phone</th><th>Subjects</th><th></th></tr>
+${L.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.exam)}</td><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${s.subjects.length}</td><td><button class="red" onclick="delSt('${s.id}')">Delete</button></td></tr>`).join("")||"<tr><td colspan=6>No students yet</td></tr>"}</table></div>`}
+function addSt(){const subs=[...document.querySelectorAll("#sb input:checked")].map(i=>i.value),exam=$("ex").value.trim(),name=$("nm").value.trim();
+if(!exam||!name)return alert("Enter exam number and name");if(subs.length<8)return alert("Select at least 8 subjects");
+if(DB.students.some(s=>s.exam===exam))return alert("Exam number already exists");
+DB.students.push({id:"s"+Date.now()+Math.random().toString(36).slice(2,5),form:F,stream:SF,exam,name,phone:$("ph").value.trim(),subjects:subs});save();students()}
+function delSt(id){if(!confirm("Delete student?"))return;DB.students=DB.students.filter(s=>s.id!==id);delete DB.marks[id];save();students()}
+function dlSt(){const rows=list().map(s=>({ExamNo:s.exam,Name:s.name,Form:s.form,Stream:s.stream,ParentPhone:s.phone,Subjects:s.subjects.join(", ")}));
+if(!rows.length)rows.push({ExamNo:"S0001/0001",Name:"Sample Student",Form:F,Stream:SF,ParentPhone:"255700000000",Subjects:SUBJ[SF].join(", ")});
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"Students");XLSX.writeFile(wb,`students_form${F}_${SF}.xlsx`)}
+function readX(inp,cb){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{const wb=XLSX.read(e.target.result,{type:"array"});cb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""}));inp.value=""};r.readAsArrayBuffer(f)}
+function upSt(inp){readX(inp,rows=>{let n=0,bad=0;rows.forEach(r=>{const exam=String(r.ExamNo).trim(),name=String(r.Name).trim(),form=String(r.Form||F).replace(/\D/g,"")||F,st=String(r.Stream||SF).toUpperCase().includes("GEN")?"GENERAL":"AMALI";
+const subs=String(r.Subjects).split(",").map(x=>x.trim()).filter(x=>SUBJ[st].includes(x));
+if(!exam||!name||subs.length<8||DB.students.some(s=>s.exam===exam)){bad++;return}
+DB.students.push({id:"s"+Date.now()+Math.random().toString(36).slice(2,6),form,stream:st,exam,name,phone:String(r.ParentPhone).trim(),subjects:subs});n++});
+save();alert(`${n} added, ${bad} skipped (missing data, duplicate or under 8 subjects)`);students()})}
+let RS=null;
+function results(){const subs=ME.role==="teacher"?ME.subs.filter(s=>SUBJ[SF].includes(s)):SUBJ[SF];if(!subs.includes(RS))RS=subs[0];
+const L=list().filter(s=>s.subjects.includes(RS));
+$("view").innerHTML=`<div class="card"><h3>Enter results</h3>${formSel("results")}<label>Subject<br><select onchange="RS=this.value;results()">${subs.map(s=>`<option ${s==RS?"selected":""}>${s}</option>`).join("")||"<option>No subject assigned</option>"}</select></label></div>
+<div class="card sc"><table><tr><th>#</th><th>Exam No</th><th>Name</th><th>Marks (0-100)</th></tr>
+${L.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.exam)}</td><td>${esc(s.name)}</td><td><input type="number" min="0" max="100" data-id="${s.id}" value="${(DB.marks[s.id]||{})[RS]??""}" style="width:90px"></td></tr>`).join("")||"<tr><td colspan=4>No students</td></tr>"}</table>
+<p><button onclick="saveMk()">Save results</button> <button class="alt" onclick="dlMk()">Download Excel</button> <label>Upload Excel: <input type="file" accept=".xlsx,.xls,.csv" onchange="upMk(this)"></label></p>
+<p class="sub">Excel columns: ExamNo, then one column per subject name.</p></div>`}
+function saveMk(){document.querySelectorAll("[data-id]").forEach(i=>{const m=DB.marks[i.dataset.id]=DB.marks[i.dataset.id]||{};if(i.value==="")delete m[RS];else m[RS]=Math.min(100,Math.max(0,+i.value))});save();alert("Saved")}
+function dlMk(){const rows=list().map(s=>{const o={ExamNo:s.exam,Name:s.name};(ME.role==="teacher"?ME.subs.filter(x=>SUBJ[SF].includes(x)):SUBJ[SF]).forEach(x=>o[x]=s.subjects.includes(x)?(DB.marks[s.id]||{})[x]??"":"");return o});
+if(!rows.length)return alert("Register students first");const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),"Results");XLSX.writeFile(wb,`results_form${F}_${SF}.xlsx`)}
+function upMk(inp){readX(inp,rows=>{const ok=ME.role==="teacher"?ME.subs:allSubs;let n=0;rows.forEach(r=>{const s=list().find(s=>s.exam===String(r.ExamNo).trim());if(!s)return;
+SUBJ[SF].forEach(x=>{if(r[x]!==""&&r[x]!==undefined&&s.subjects.includes(x)&&ok.includes(x)&&!isNaN(r[x])){(DB.marks[s.id]=DB.marks[s.id]||{})[x]=Math.min(100,Math.max(0,+r[x]));n++}})});save();alert(n+" marks imported");results()})}
+const grade=m=>m>=75?["A",1]:m>=65?["B",2]:m>=45?["C",3]:m>=30?["D",4]:["F",5];
+function calc(s){const ms=s.subjects.filter(x=>(DB.marks[s.id]||{})[x]!==undefined).map(x=>({x,m:DB.marks[s.id][x],g:grade(DB.marks[s.id][x])}));
+const total=ms.reduce((a,b)=>a+b.m,0),avg=ms.length?total/ms.length:0;let div="-",pts="-";
+if(ms.length>=7){pts=ms.map(a=>a.g[1]).sort((a,b)=>a-b).slice(0,7).reduce((a,b)=>a+b,0);div=pts<=17?"I":pts<=21?"II":pts<=25?"III":pts<=33?"IV":"0"}
+return{ms,total,avg,div,pts}}
+function ranked(){const L=list().map(s=>({s,...calc(s)})).sort((a,b)=>b.total-a.total);L.forEach((r,i)=>r.pos=i+1);return L}
+function divisions(){const L=ranked();const cnt={I:0,II:0,III:0,IV:0,0:0};L.forEach(r=>cnt[r.div]!==undefined&&cnt[r.div]++);
+$("view").innerHTML=`<div class="card"><h3>Divisions</h3>${formSel("divisions")}<p>${Object.entries(cnt).map(([k,v])=>`<b>Div ${k}:</b> ${v}`).join(" &nbsp; ")}</p>
+<p class="sub">Division from best 7 subjects (A=1, B=2, C=3, D=4, F=5): I 7-17, II 18-21, III 22-25, IV 26-33, 0 34-35.</p></div>
+<div class="card sc"><table><tr><th>Pos</th><th>Exam No</th><th>Name</th><th>Subjects</th><th>Total</th><th>Average</th><th>Points</th><th>Division</th></tr>
+${L.map(r=>`<tr><td>${r.pos}</td><td>${esc(r.s.exam)}</td><td>${esc(r.s.name)}</td><td>${r.ms.length}</td><td>${r.total}</td><td>${r.avg.toFixed(1)}</td><td>${r.pts}</td><td><b>${r.div}</b></td></tr>`).join("")||"<tr><td colspan=8>No data</td></tr>"}</table></div>`}
+function report(){const L=ranked();$("view").innerHTML=`<div class="card np"><h3>Student reports</h3>${formSel("report")}<button onclick="window.print()">Print all</button></div>`+
+L.map(r=>{const msg=`MSANGANO SEC SCHOOL: ${r.s.name} (${r.s.exam}) Form ${F}. ${r.ms.map(a=>a.x.slice(0,4)+" "+a.m+a.g[0]).join(", ")}. Total ${r.total}, Avg ${r.avg.toFixed(1)}, Div ${r.div}, Pos ${r.pos}/${L.length}.`;
+return `<div class="card rep"><h3 style="margin:0">MSANGANO SECONDARY SCHOOL - STUDENT REPORT</h3><p>Name: <b>${esc(r.s.name)}</b> | Exam No: ${esc(r.s.exam)} | Form ${F} ${SF}</p>
+<div class="sc"><table><tr><th>Subject</th><th>Marks</th><th>Grade</th></tr>${r.ms.map(a=>`<tr><td>${a.x}</td><td>${a.m}</td><td>${a.g[0]}</td></tr>`).join("")}</table></div>
+<p>Total: <b>${r.total}</b> | Average: <b>${r.avg.toFixed(1)}</b> | Division: <b>${r.div}</b> (points ${r.pts}) | Position: <b>${r.pos} of ${L.length}</b></p>
+<a class="np" href="sms:${esc(r.s.phone)}?body=${encodeURIComponent(msg)}"><button class="alt">Send SMS to parent</button></a></div>`}).join("")}
+function settings(){$("view").innerHTML=`<div class="card"><h3>Settings - change password</h3>${ME.role==="user"?`<input id="o" type="password" placeholder="Old password"><br><input id="n" type="password" placeholder="New password"><br><button onclick="chPw()">Change password</button>`:"<p>Only the NEMES account password is changed here.</p>"}</div>`}
+function chPw(){if($("o").value!==DB.pass)return alert("Old password is wrong");if($("n").value.length<4)return alert("Use at least 4 characters");DB.pass=$("n").value;save();alert("Password changed")}
+function admin(){$("view").innerHTML=`<div class="card"><h3>Backend - Slider pictures</h3><input type="file" accept="image/*" multiple onchange="addSl(this)">
+<div>${DB.slides.map((s,i)=>`<span style="display:inline-block;margin:6px"><img src="${s}" height="70"><br><button class="red" onclick="DB.slides.splice(${i},1);save();admin()">Remove</button></span>`).join("")}</div></div>
+<div class="card"><h3>Register teacher</h3><div class="row"><input id="tn" placeholder="Teacher name"><input id="tu" placeholder="User name"><input id="tp" placeholder="Password"></div>
+<div class="subs">${allSubs.map(s=>`<label><input type="checkbox" value="${s}"> ${s}</label>`).join("")}</div><button onclick="addT()">Register teacher</button></div>
+<div class="card sc"><table><tr><th>Teacher</th><th>User</th><th>Subjects</th><th></th></tr>${DB.teachers.map((t,i)=>`<tr><td>${esc(t.name)}</td><td>${esc(t.user)}</td><td>${esc(t.subs.join(", "))}</td><td><button class="red" onclick="DB.teachers.splice(${i},1);save();admin()">Delete</button></td></tr>`).join("")||"<tr><td colspan=4>None</td></tr>"}</table></div>`}
+function addSl(inp){[...inp.files].forEach(f=>{const r=new FileReader();r.onload=e=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,900/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);DB.slides.push(c.toDataURL("image/jpeg",.7));save();admin()};im.src=e.target.result};r.readAsDataURL(f)})}
+function addT(){const subs=[...document.querySelectorAll(".subs input:checked")].map(i=>i.value),n=$("tn").value.trim(),u=$("tu").value.trim(),p=$("tp").value;
+if(!n||!u||!p||!subs.length)return alert("Fill all fields and select subjects");if(DB.teachers.some(t=>t.user===u))return alert("User name taken");DB.teachers.push({name:n,user:u,pass:p,subs});save();admin()}
+</script></body></html>
